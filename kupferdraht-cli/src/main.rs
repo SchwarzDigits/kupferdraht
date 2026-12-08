@@ -327,6 +327,11 @@ enum Command {
         /// the CLI's home, so every later command trusts them too.
         #[arg(long)]
         ca_file: Option<std::path::PathBuf>,
+        /// Offer only this Wire API version to the backend (14 or 18) instead
+        /// of every version Kupferdraht speaks; the smoke pins each in turn.
+        /// Without it the highest version both sides list is taken.
+        #[arg(long)]
+        api_version: Option<u32>,
     },
     /// Create a fresh account on the configured backend.
     ///
@@ -1203,6 +1208,7 @@ async fn async_main() -> ExitCode {
             password_stdin,
             delete_device,
             ca_file,
+            api_version,
         } => {
             let password = match read_password(password_stdin) {
                 Ok(p) if !p.is_empty() => p,
@@ -1217,7 +1223,8 @@ async fn async_main() -> ExitCode {
             };
             match backend::resolve_server(&api_url, ws_url.as_deref()) {
                 Ok(server) => {
-                    cli::auth::login(server, email, password, delete_device, ca_file).await
+                    cli::auth::login(server, email, password, delete_device, ca_file, api_version)
+                        .await
                 }
                 Err(e) => Err(e),
             }
@@ -1742,6 +1749,34 @@ mod tests {
         assert!(
             Cli::try_parse_from(argv(&unread, &[])).is_err(),
             "mark-unread needs the room"
+        );
+    }
+
+    /// Step 169: `login --api-version <n>` offers one API version to the
+    /// backend (the smoke pins v14 and v18 in turn); without the flag the
+    /// versions Kupferdraht speaks are offered and the highest common one is
+    /// taken.
+    #[test]
+    fn login_takes_an_optional_api_version() {
+        let base = [
+            "kupferdraht-cli",
+            "login",
+            "--api-url",
+            "https://backend.example",
+            "-e",
+            "a@example.test",
+        ];
+        assert!(
+            Cli::try_parse_from(argv(&base, &[])).is_ok(),
+            "without the flag the version is negotiated"
+        );
+        assert!(
+            Cli::try_parse_from(argv(&base, &["--api-version", "14"])).is_ok(),
+            "--api-version must parse"
+        );
+        assert!(
+            Cli::try_parse_from(argv(&base, &["--api-version", "fourteen"])).is_err(),
+            "a version is a number"
         );
     }
 }

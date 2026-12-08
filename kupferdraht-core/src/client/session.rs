@@ -209,7 +209,9 @@ impl Client {
         &self.server.title
     }
 
-    /// Negotiated Wire API version. ADR-0008 pins this to `14`.
+    /// The Wire API version this session speaks: the highest of the offered
+    /// versions the backend listed at login (`14` or `18`, ADR-0008
+    /// revision 2); a resumed session keeps the version it logged in with.
     ///
     /// Kupferdraht-specific — Matrix has no analogous numeric versioning.
     #[must_use]

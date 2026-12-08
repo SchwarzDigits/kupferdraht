@@ -113,7 +113,7 @@ end-to-end encrypted with MLS (RFC 9420):
   - UniFFI bindings for Kotlin (Android / JVM) and Swift (iOS / macOS), built by the scripts in `bindings/`, not published as packages (`docs/non-goals.md` NG-31)
   - browser target: the same crate compiles to `wasm32` with the same SQLite3MC-encrypted storage on sqlite-remote-vfs — in IndexedDB, or an account's databases on a sqlite-remote-server with storage tokens from a token exchange (dedicated Web Worker, cross-origin isolated page; ADR-0022, ADR-0035), service tokens for the embedder's own services from the same token exchange (ADR-0036), recovery data — the account's keys sealed with a PIN through a PIN service that limits the guesses, restored in a new browser, a picked file checked before the PIN — and leaving a browser for good with `logout({ purgeDevice, purgeLocal })` and a hand-written TypeScript-facing binding layer (login incl. SSO, sync, send/receive, attachments) — see [`docs/bindings.md`](docs/bindings.md)
   - many tabs, one instance in the browser: the tab holding the origin's lease is the leader, every other tab is a thin client over `BroadcastChannel` — `bindings/web/kupferdraht-tabs/` (opt-in reference module, ADR-0026); closing the leader promotes the next tab; an in-flight send is re-issued with its idempotency key and arrives once, other in-flight mutations fail typed instead of being sent twice
-  - a self-hosted deployment of wire-server, Wire's open-source backend (API v14), named by its base URL (`--api-url`, required; no default)
+  - a self-hosted deployment of wire-server, Wire's open-source backend (API v14 or v18, negotiated at login — ADR-0008), named by its base URL (`--api-url`, required; no default)
   - Kupferdraht's logs reach the app through a listener on every surface (Rust, Kotlin, Swift, browser `onLog`) — Kupferdraht writes nowhere itself
 
 On the wire, every feature above is one `GenericMessage` Protobuf.
@@ -145,7 +145,7 @@ How it all fits together is described in
   third-party client at an account there — doing so is your decision
   and your responsibility. Kupferdraht is developed and tested against
   self-hosted deployments of wire-server, Wire's open-source backend
-  (API v14), which is the supported target. The CLI talks only to the
+  (API v14 and v18), which is the supported target. The CLI talks only to the
   backend named by `--api-url`, which is required: no default, no
   preset for Wire's hosted service, so nobody reaches Wire's servers
   by accident.
@@ -198,7 +198,7 @@ cargo run -q -p kupferdraht-cli -- sync-stream
 ```
 
 `--api-url` is required and takes a self-hosted deployment of wire-server,
-Wire's open-source backend (API v14);
+Wire's open-source backend (API v14 or v18, negotiated at login);
 there is no preset for Wire's own hosted service, whose Terms of Use
 restrict third-party clients (see "Known limitations"). The full
 command reference is
@@ -359,7 +359,8 @@ Agreement is signed on the first pull request.
   charter: architecture invariants, coding conventions, and the
   12-phase step procedure every change follows.
 - **Provenance rule:** Kupferdraht is written from the Wire v14 Swagger
-  spec, RFC 9420 and live observation of Wire v14 backends. Wire's own
+  spec (v18 compared route by route, `docs/wire/api-v14-v18-differences.md`),
+  RFC 9420 and live observation of Wire backends. Wire's own
   source code (Kalium or any other Wire repository) is never a model for
   structure, naming or implementation and is never transcribed; it may
   be read to observe protocol behaviour where the spec is silent or an
@@ -422,7 +423,7 @@ to <opensource@digits.schwarz> and the notice will be added.
 ### Trademarks
 
 "Wire" is a trademark of Wire Swiss GmbH. Kupferdraht is an independent
-project that implements the Wire v14 protocol and is not affiliated with,
+project that implements the Wire protocol (API v14 and v18) and is not affiliated with,
 endorsed by or supported by Wire Swiss GmbH; the name is used only to
 describe compatibility. "Kupferdraht" and the other marks of Schwarz
 Digits KG are covered by the Schwarz Digits trademark policy,

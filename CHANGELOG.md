@@ -39,6 +39,18 @@ is no skill for it — it is this short procedure:
 
 ### Added
 
+- **Kupferdraht speaks Wire API v14 and v18** (Step 169, ADR-0008
+  revision 2): a login offers both and takes the highest version the
+  backend lists too — 18 against wire-server 5.38.9 and the Rust server,
+  14 where a server stops there; `Client::api_version()` reports the
+  choice, which is logged with the backend's list and kept by a resumed
+  session. The routes Kupferdraht uses answer alike under both versions
+  (`docs/wire/api-v14-v18-differences.md`), so nothing above the transport
+  changed; a meeting conversation, which v18 delivers and v14 hides, is
+  no room (NG-34). New `ClientBuilder::api_versions` /
+  `KupferdrahtBuilder::api_versions` narrow the offer for a diagnosis
+  (Rust and CLI only, no FFI or browser mirror); the CLI's `login` takes
+  `--api-version <n>`, and its `api_version:` line shows the choice.
 - **The personal room is found by its own route** (Step 168): the rooms
   refresh (`sync_once`, `sync_metadata`) asks the backend's route for the
   personal room first, the way Wire's clients do, and takes that object into

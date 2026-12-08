@@ -2610,3 +2610,29 @@ user 2 and user 3 as the counterpart, the CLI built from the step branch:
   fifth answered `rate-limited by the backend`; the run after a four-minute
   pause went through. Successful logins count, not only rejected ones (§82
   side findings named the rejected case).
+
+## 111) API v14 and v18, negotiated: the live runs of Step 169 (2026-11-27)
+
+The Rust server's stack smoke (`tests/stack/kupferdraht-smoke.sh`, 22 checks:
+two logins, a group room with both sides sending, the MLS 1:1, a file through
+cargohold, the push socket, both devices purged), the CLI built from the step
+branch, three times against the Rust stack on wire-dev and once against the
+reference VM (wire-ref, Wire 5.38.9):
+
+- **Pinned to 14 and pinned to 18 (`login --api-version`), the Rust stack
+  answers alike:** 22 ok each, nothing else in the run changed between the
+  two; the logins' `api_version:` line showed the pinned version.
+- **Negotiated, both servers take 18.** The Rust stack lists `[14, 18]`,
+  Wire 5.38.9 lists 0 to 18 with `development: [19]`; both logins reported
+  `api_version: 18`, `status` shows the persisted `18`, 22 ok on each
+  server. The same team, room, 1:1, file and push flows passed under v18
+  that passed under v14 — for the routes the smoke exercises, the
+  inventory's claim (`api-v14-v18-differences.md`: no request and no read
+  field differs) held live.
+- **A check that accepts either version proves neither.** The first
+  negotiated run passed `api_version: (14|18)` and the log did not say
+  which; the smoke prints the observed version since, and a one-login probe
+  on wire-ref (login, `status`, `logout --purge-device`) read `18` twice.
+- Wire 5.38.9 advertises v19 under `development`; Kupferdraht reads
+  `supported` alone and never saw it.
+
