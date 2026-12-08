@@ -845,7 +845,8 @@ pub(crate) fn with_epoch(mut room: Room, new_epoch: u64) -> Room {
 /// Adapt Wire's `OwnConversation` wire-shape into a `Room`. Returns
 /// `None` when the room's protocol is `"proteus"` — Kupferdraht
 /// is MLS-only (ADR-0001) and Proteus rooms are filtered at
-/// this boundary so no Wire-terminology leaks past it.
+/// this boundary so no Wire-terminology leaks past it — and for a
+/// meeting conversation (Step 169, NG-34).
 ///
 /// `client` is a weak back-reference used by instance methods like
 /// [`Room::join`] to call into the owning `Client`; pass `Weak::new()`
@@ -858,6 +859,13 @@ pub(crate) fn room_from_conversation(conv: OwnConversation, client: Weak<Client>
     // (`@domain` fails every per-room endpoint) — skipped.
     if conv.qualified_id.id.is_empty() || conv.qualified_id.domain.is_empty() {
         tracing::warn!("room without an id or domain skipped");
+        return None;
+    }
+    // Step 169 (NG-34): a meeting conversation is no room. API v14 leaves
+    // it out of the conversation list, v18 delivers it as `group_conv_type:
+    // "meeting"`; skipping it here keeps the rooms the same under both.
+    if conv.group_conv_type.as_deref() == Some("meeting") {
+        tracing::debug!(id = %conv.qualified_id.id, "meeting conversation skipped");
         return None;
     }
     let room_type = room_type_for(conv.conv_type, conv.group_conv_type.as_deref());

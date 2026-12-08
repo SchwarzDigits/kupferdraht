@@ -22,7 +22,7 @@ use super::Kupferdraht;
 use crate::client::Client;
 use crate::error::KupferdrahtError;
 use crate::storage::{AccountEntry, WireSession};
-use crate::wire::{HttpClient, select_api_version};
+use crate::wire::{CLIENT_SUPPORTED, HttpClient, negotiate_api_version};
 
 impl Kupferdraht {
     /// [`Kupferdraht::resume`] in the browser: on the storage server the
@@ -90,7 +90,8 @@ impl Kupferdraht {
         }
         let entry = self.registry_entry(account_id).await?;
         let http = HttpClient::new(&entry.server, self.permit_http)?;
-        let api_version = select_api_version(&http.api_version().await?.supported)?;
+        let api_version =
+            negotiate_api_version(CLIENT_SUPPORTED, &http.api_version().await?.supported)?;
         let outcome = http.access_with_browser_cookie(api_version).await?;
         if entry.account_id.split('@').next() != Some(outcome.user.as_str()) {
             tracing::info!("the browser's login cookie belongs to another user");

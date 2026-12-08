@@ -149,11 +149,24 @@ pub(crate) async fn resume_client() -> Result<Arc<kupferdraht::Client>, Kupferdr
 /// the one way every command reaches `Kupferdraht` (Step 93: the manager
 /// resolves the home id and the cookie label the moment it opens).
 pub(crate) fn open_manager() -> Result<Kupferdraht, KupferdrahtError> {
+    open_manager_offering(None)
+}
+
+/// [`open_manager`], offering the backend only `api_version` when one is
+/// given (Step 169: `login --api-version`); `None` offers every version
+/// Kupferdraht speaks.
+pub(crate) fn open_manager_offering(
+    api_version: Option<u32>,
+) -> Result<Kupferdraht, KupferdrahtError> {
     let home = kupferdraht_home()?;
     let builder = Kupferdraht::builder().keystore(cli_keystore());
     // Step 156: the authorities `login --ca-file` kept, for every command.
     let builder = match trusted_authorities(&home)? {
         Some(pem) => builder.add_root_certificates(pem),
+        None => builder,
+    };
+    let builder = match api_version {
+        Some(version) => builder.api_versions(vec![version]),
         None => builder,
     };
     builder.base_dir(home).build()

@@ -114,19 +114,23 @@ pub(crate) async fn sso_callback(
     Ok(())
 }
 
+/// `login` — authenticate, register this device and persist the account.
+/// `api_version` pins the one Wire API version offered (Step 169); `None`
+/// offers every version Kupferdraht speaks.
 pub(crate) async fn login(
     server: ServerConfig,
     email: String,
     password: String,
     delete_device: Option<String>,
     ca_file: Option<std::path::PathBuf>,
+    api_version: Option<u32>,
 ) -> Result<(), KupferdrahtError> {
     remember_ca_file(ca_file)?;
     // The device manager logs in, registers the account in the device
     // registry (so `accounts` lists it), marks it active, and persists
     // the session — the CLI never constructs the store or keystore beyond
     // handing the manager the device keystore.
-    let app = super::open_manager()?;
+    let app = super::open_manager_offering(api_version)?;
     // Phase 1: authenticate. Auth errors (wrong password, missing 2FA)
     // surface here.
     let pending = app.login(server, email, password, None, None).await?;

@@ -21,4 +21,4 @@ pub(crate) mod websocket;
 pub use http::HttpClient;
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) use http::WEB_DEVICE_MODEL;
-pub use version::select_api_version;
+pub use version::{CLIENT_SUPPORTED, ensure_versions_spoken, negotiate_api_version};

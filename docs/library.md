@@ -415,6 +415,20 @@ Option<String>` parameter on `Kupferdraht::login` /
 `None` falls back to the same platform default. Mirrors matrix-rust-sdk's
 `LoginBuilder::initial_device_display_name`.
 
+### `ClientBuilder::api_versions(self, versions: Vec<u32>) -> ClientBuilder`
+
+The Wire API versions this client offers in the negotiation (Step 169,
+ADR-0008 revision 2). Default: every version Kupferdraht speaks, `[14, 18]`;
+`login` takes the highest one the backend lists too and
+`Client::api_version()` reports it (the choice is logged with the backend's
+list; a resumed session keeps its own). Fewer pin one for a diagnosis or the
+smoke — the Rust server's `run-all.sh` runs the smoke once with 14 and once
+with 18 this way. A version Kupferdraht does not speak, or an empty list,
+fails `login` with `KupferdrahtError::InvalidInput` before any request.
+Rust and CLI (`login --api-version <n>`) only: like `permit_http` it has no
+FFI or browser mirror. The `Kupferdraht` manager's twin is
+`KupferdrahtBuilder::api_versions`.
+
 ### `ClientBuilder::login(self, email, password, second_factor_code) -> Arc<PendingLogin>`
 
 End-to-end login, split into **two phases** so a consumer can recover
@@ -612,6 +626,13 @@ certificate authorities beside the built-in list. Nothing is stored — pass the
 at every start, for instance from the app's managed configuration. `build`
 refuses PEM without a certificate with `InvalidInput`.
 
+### `KupferdrahtBuilder::api_versions(self, versions: Vec<u32>) -> Self`
+
+The manager's [`ClientBuilder::api_versions`](#clientbuilderapi_versionsself-versions-vecu32---clientbuilder)
+(Step 169): every client it logs in offers these Wire API versions. Default:
+every version Kupferdraht speaks. A version Kupferdraht does not speak fails
+the login with `InvalidInput` before any request.
+
 ### `Kupferdraht::accounts(&self) -> Result<Vec<AccountEntry>, KupferdrahtError>`
 
 The device account registry — listable without unlocking any
@@ -748,6 +769,7 @@ the common case of this builder with the shipped default provider.
 | `KupferdrahtBuilder::keystore(self, Arc<dyn SecureKeyStore>)` | `Self` | **Required.** The platform keystore. The only place the manager hands out the keystore; the default provider self-fetches its keys from it. |
 | `KupferdrahtBuilder::storage_provider(self, Arc<dyn StorageProvider>)` | `Self` | Override the storage backend (global + per-account stores). When unset, the shipped `SQLite` provider rooted at `base_dir` is used. |
 | `KupferdrahtBuilder::permit_http(self)` | `Self` | Permit plain-HTTP server URLs (local dev / tests). |
+| `KupferdrahtBuilder::api_versions(self, Vec<u32>)` | `Self` | The Wire API versions every client of this manager offers (Step 169); default every version Kupferdraht speaks, `[14, 18]`. |
 | `KupferdrahtBuilder::build(self)` | `Result<Kupferdraht, KupferdrahtError>` | Build the `Kupferdraht` manager, opening the device-level registry via the (default or custom) provider. `KupferdrahtError::InvalidInput` if `base_dir` / `keystore` are missing; `KupferdrahtError::Storage` if the registry cannot be opened. |
 
 ### `Kupferdraht::register(&self, server, name, email, password) -> PendingAccount`
@@ -846,7 +868,7 @@ can share it across tokio tasks. `Client` is `Send + Sync`.
 | `homeserver_url()`             | `&str`       | matrix-rust-sdk's `Client::homeserver` analog. |
 | `websocket_url()`              | `&str`       | Wire-specific. Used by `SyncService` (Step 5+). |
 | `server_title()`               | `&str`       | Wire-specific. UI affordance. |
-| `api_version()`                | `u32`        | Wire-specific. Always `14` per ADR-0008. |
+| `api_version()`                | `u32`        | Wire-specific. The version negotiated at login — `14` or `18`, the highest both sides list (ADR-0008 revision 2, Step 169); a resumed session keeps its own. |
 
 ### Choosing the receive transport (Step 62)
 

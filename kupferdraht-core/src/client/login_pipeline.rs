@@ -39,7 +39,7 @@ use crate::storage::db_key::DbKey;
 use crate::storage::{AccountDataEntry, KupferdrahtHome, Store};
 use crate::wire::HttpClient;
 use crate::wire::dto::{LoginOutcome, SelfUser};
-use crate::wire::select_api_version;
+use crate::wire::{ensure_versions_spoken, negotiate_api_version};
 
 /// Outcome of [`LoginPipeline::register_and_rebind`] — the new device
 /// id from `POST /v{N}/clients`, the rebound access token from
@@ -137,26 +137,42 @@ fn open_mls_connection(
     Ok(conn)
 }
 
-/// Stateful pipeline carrying the transport handle and the negotiated
-/// API version across the authentication phases.
 /// The protocols Kupferdraht declares for its account (Step 167): MLS alone,
 /// never `proteus` (ADR-0010, NG-6).
 pub(crate) const DECLARED_PROTOCOLS: [&str; 1] = ["mls"];
 
+/// What a `ClientBuilder` settles before the account is known: the settings
+/// [`LoginPipeline::start`] takes, bundled (Step 169 added the offer).
+pub(super) struct LoginSettings {
+    /// Plain-HTTP connections allowed (`ClientBuilder::permit_http`); `false`
+    /// for every production caller, `true` only in the `httpmock` tests.
+    pub(super) permit_http: bool,
+    /// Per-install persistent-cookie label (Step 41). Wire keys the refresh
+    /// cookie on `(user, label)`; a label unique to this install keeps two
+    /// devices of the same account from invalidating each other's `zuid`. Used
+    /// for both `POST /login` (the persist cookie) and `POST /clients` (the
+    /// device's cookie slot).
+    pub(super) session_label: String,
+    /// Human-readable device label shown in Wire's device list (Step 41), e.g.
+    /// the OS device name from the embedder. `None` → a platform-derived default.
+    pub(super) initial_device_display_name: Option<String>,
+    /// The API versions offered to the backend (Step 169, ADR-0008): every
+    /// version Kupferdraht speaks, or the subset `ClientBuilder::api_versions`
+    /// pinned. The highest one the backend lists too is taken.
+    pub(super) api_versions: Vec<u32>,
+}
+
+/// Stateful pipeline carrying the transport handle and the negotiated
+/// API version across the authentication phases.
 pub(super) struct LoginPipeline {
     http: HttpClient,
     server: ServerConfig,
     api_version: u32,
     home: Option<KupferdrahtHome>,
     store: Option<Arc<dyn Store>>,
-    /// Per-install persistent-cookie label (Step 41). Wire keys the refresh
-    /// cookie on `(user, label)`; a label unique to this install keeps two
-    /// devices of the same account from invalidating each other's `zuid`. Used
-    /// for both `POST /login` (the persist cookie) and `POST /clients` (the
-    /// device's cookie slot).
+    /// See [`LoginSettings::session_label`].
     session_label: String,
-    /// Human-readable device label shown in Wire's device list (Step 41), e.g.
-    /// the OS device name from the embedder. `None` → a platform-derived default.
+    /// See [`LoginSettings::initial_device_display_name`].
     initial_device_display_name: Option<String>,
 }
 
@@ -210,32 +226,36 @@ fn map_too_many_clients(err: KupferdrahtError) -> KupferdrahtError {
 
 impl LoginPipeline {
     /// Build the `HttpClient` and negotiate the API version against
-    /// `GET /api-version`. `home`, when set, locates the per-account
-    /// `mls.db` (`KupferdrahtHome::account_mls`) for file-backed openmls
-    /// persistence (PLAN.md Step 1c.6). `permit_http` must be `false`
-    /// for production callers; the flag is threaded from
-    /// `ClientBuilder::permit_http` and only the `httpmock`-backed
-    /// integration tests set it to `true`.
+    /// `GET /api-version`: the highest of the offered versions the backend
+    /// lists too (Step 169, ADR-0008), logged with the backend's list. An
+    /// offer Kupferdraht cannot keep is refused before the request. `home`,
+    /// when set, locates the per-account `mls.db`
+    /// (`KupferdrahtHome::account_mls`) for file-backed openmls persistence.
     pub(super) async fn start(
         server: ServerConfig,
         home: Option<KupferdrahtHome>,
-        permit_http: bool,
         trust: &crate::wire::tls::TrustAnchors,
         store: Option<Arc<dyn Store>>,
-        session_label: String,
-        initial_device_display_name: Option<String>,
+        settings: LoginSettings,
     ) -> Result<Self, KupferdrahtError> {
-        let http = HttpClient::with_trust(&server.api_base_url, permit_http, trust)?;
+        ensure_versions_spoken(&settings.api_versions)?;
+        let http = HttpClient::with_trust(&server.api_base_url, settings.permit_http, trust)?;
         let api_info = http.api_version().await?;
-        let api_version = select_api_version(&api_info.supported)?;
+        let api_version = negotiate_api_version(&settings.api_versions, &api_info.supported)?;
+        info!(
+            api_version,
+            offered = ?settings.api_versions,
+            supported = ?api_info.supported,
+            "negotiated the Wire API version"
+        );
         Ok(Self {
             http,
             server,
             api_version,
             home,
             store,
-            session_label,
-            initial_device_display_name,
+            session_label: settings.session_label,
+            initial_device_display_name: settings.initial_device_display_name,
         })
     }
 
@@ -849,6 +869,15 @@ mod tests {
         }
     }
 
+    fn test_settings() -> LoginSettings {
+        LoginSettings {
+            permit_http: true,
+            session_label: "kupferdraht-test".to_string(),
+            initial_device_display_name: None,
+            api_versions: crate::wire::CLIENT_SUPPORTED.to_vec(),
+        }
+    }
+
     #[tokio::test]
     async fn start_negotiates_api_version_against_server() {
         let server = MockServer::start();
@@ -862,11 +891,9 @@ mod tests {
         let pipeline = LoginPipeline::start(
             server_config(&server.base_url()),
             None,
-            true,
             &crate::wire::tls::TrustAnchors::default(),
             None,
-            "kupferdraht-test".to_string(),
-            None,
+            test_settings(),
         )
         .await
         .expect("start should succeed when server advertises v14");
@@ -888,11 +915,9 @@ mod tests {
         let err = LoginPipeline::start(
             server_config(&server.base_url()),
             None,
-            true,
             &crate::wire::tls::TrustAnchors::default(),
             None,
-            "kupferdraht-test".to_string(),
-            None,
+            test_settings(),
         )
         .await
         .err()
@@ -912,11 +937,9 @@ mod tests {
                 title: String::new(),
             },
             None,
-            true,
             &crate::wire::tls::TrustAnchors::default(),
             None,
-            "kupferdraht-test".to_string(),
-            None,
+            test_settings(),
         )
         .await
         .err()

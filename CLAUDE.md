@@ -16,7 +16,7 @@ A Wire-compatible MLS client in Rust that:
 - is written from the Swagger spec, live observation and RFC 9420 and transcribes **no Wire program code**. The one Wire-authored artifact in the tree is the Protobuf schema `kupferdraht-core/proto/generic_message.proto`: a modified subset of Wire's `GenericMessage` declarations (GPL-3.0-or-later) that keeps Wire's notice and states the modifications in its header. Wire's open-source repositories (Kalium, proteus, wire-server, wire-webapp, wire-android; GPL-3.0 / AGPL-3.0) are consulted to observe protocol behaviour where the spec is silent or an interoperability failure needs explaining (every reading is indexed in `docs/wire/kalium-readings.md`), and once (2026-09) a review of Kalium's production readiness served as a checklist of defect classes for Kupferdraht's own code (Steps 77–80); never as a model for structure, naming or implementation (ADR-0009); every such observation is recorded in `docs/` with its source;
 - exposes Kotlin / Swift / WASM via UniFFI 0.29;
 - zeroizes key material and credentials when their holders drop (best effort by type choice, THREAT_MODEL.md G4);
-- targets Wire API v14 exclusively;
+- speaks Wire API v14 and v18, negotiated (ADR-0008);
 - shapes its public API after matrix-rust-sdk.
 
 Client layer only — a Wire-compatible client, not a Wire replacement. Kalium (GPL-3.0) is not a foundation (see "What NOT to do").
@@ -29,15 +29,15 @@ Rust 2024 · UniFFI 0.29 (tokio feature) · openmls 0.9 (crates.io; its P-256 pr
 
 Three layers. Diagram, module layout, and the matrix-rust-sdk ↔ Kupferdraht symbol mapping: `docs/ARCHITECTURE.md` + `docs/api-mapping-matrix-rust-sdk.md`. Binding invariants:
 
-- Public API is matrix-rust-sdk-shaped (`Client`, `Room`, `Timeline`, `SyncService`, `EventHandler`); backend speaks Wire v14. Replacing the backend changes only the bottom layer.
+- Public API is matrix-rust-sdk-shaped (`Client`, `Room`, `Timeline`, `SyncService`, `EventHandler`); backend speaks Wire v14 or v18, negotiated at login. Replacing the backend changes only the bottom layer.
 - `kupferdraht-core/src/wire/`: Wire field names verbatim, transport only, no business logic.
 - `kupferdraht-core` outside `wire/`: matrix-rust-sdk naming; Wire's names belong to `wire/`.
 - Public API surface (UDL + bindings): matrix-rust-sdk concepts, plain English where matrix has none; Wire's terminology stays in the backend layer.
 - Crypto (openmls) and transport (HTTP) must not share a function — `timeline/` calls into `wire/`, never makes HTTP calls directly.
 
-## Wire API: v14 Only (ADR-0008)
+## Wire API: v14 and v18 (ADR-0008)
 
-`CLIENT_SUPPORTED = &[14]`. Swagger: `reference/wire.swagger.json` (fetched by `scripts/fetch-wire-swagger.sh`, not committed); live notes: `docs/wire/api-notes.md`. Sync transports: polling (`GET /v14/notifications?since=`, the default) or push (`SyncTransport::WebSocket`), which auto-negotiates per connection — `GET /v14/events` (`ConsumableNotifications`, per-event ack, sync-marker cursor) where the server enables it, else the legacy `/await` socket (ADR-0019; current wire-server ships the feature hard-disabled). Proteus prekeys required at `POST /clients` even MLS-only — uploaded, never used to encrypt.
+`CLIENT_SUPPORTED = &[14, 18]`: the highest version both sides list is taken at login, v14 where the server stops there; the choice is logged and a resumed session keeps it. Both versions answer every route Kupferdraht uses alike (`docs/wire/api-v14-v18-differences.md`) — no version branch above `wire/`; a `group_conv_type: "meeting"` conversation is no room (NG-34). Swagger: `reference/wire.swagger.json` (v14; fetched by `scripts/fetch-wire-swagger.sh`, not committed); live notes: `docs/wire/api-notes.md`. Sync transports: polling (`GET /v{N}/notifications?since=`, the default) or push (`SyncTransport::WebSocket`), which auto-negotiates per connection — `GET /v{N}/events` (`ConsumableNotifications`, per-event ack, sync-marker cursor) where the server enables it, else the legacy `/await` socket (ADR-0019; current wire-server ships the feature hard-disabled). Proteus prekeys required at `POST /clients` even MLS-only — uploaded, never used to encrypt.
 
 ## Wire Message Types
 
@@ -213,7 +213,7 @@ Exception: a Dependabot pull request (a weekly one of `.github/dependabot.yml` �
 1. matrix-rust-sdk (Apache-2.0) — architecture, structure, naming, UniFFI / observer patterns; adaptable directly. `matrix-sdk-ffi/`, `matrix-sdk/src/`.
 2. RFC 9420 — MLS semantics.
 3. OpenMLS (Apache-2.0) — MLS implementation details.
-4. Wire v14 Swagger (`reference/wire.swagger.json`) — authoritative HTTP reference; cross-ref `docs/wire/api-notes.md`.
+4. Wire v14 Swagger (`reference/wire.swagger.json`) — authoritative HTTP reference; v18 differs in no route Kupferdraht uses (`docs/wire/api-v14-v18-differences.md`); cross-ref `docs/wire/api-notes.md`.
 5. Wire's own repositories (Kalium, proteus, wire-server, wire-webapp, wire-android; GPL-3.0 / AGPL-3.0) — protocol observation only: what a Wire endpoint expects, an event means or a wire format looks like, where the Swagger is ambiguous; every observation is recorded with its source in `docs/wire/api-notes.md` or `docs/observations.md`. Never a structural/naming/implementation reference.
 
 `reference/` is read-only. Per-source detail (matrix-rust-sdk / Kalium / natrium usage rules): `reference/README.md`.

@@ -23,9 +23,12 @@ against the document with SHA-256
 `aeb634bbdee6bd10e8e215741e1341d238f0b4b87829119d8a153a8b12034040`
 (234 paths; first captured 2026-04-22, re-fetched byte-identical on
 2026-10-07). A different hash means Wire changed the spec. The
-authoritative HTTP reference (CLAUDE.md "Wire API: v14 Only"); deviations
+authoritative HTTP reference (CLAUDE.md "Wire API: v14 and v18"); deviations
 and observations go into `docs/wire/api-notes.md`, never into the
-document itself.
+document itself. v18, the other version Kupferdraht speaks (Step 169), is
+not kept here: `docs/wire/api-v14-v18-differences.md` compares the two
+documents for the routes Kupferdraht uses — no request and no read field
+differs.
 
 ## matrix-rust-sdk — primary structural reference (Apache-2.0, Rust)
 
