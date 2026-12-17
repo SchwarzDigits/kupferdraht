@@ -2,7 +2,7 @@
 
 **Status: proposed 2026-12-17** (draft, from issue #136 item 1). The precondition of
 Step 176 (exclusive locking) and Step 177 (the composite login algorithm). Decision D1
-below is Volker's.
+below decided by Volker on 2026-12-17.
 
 ## Problem
 
@@ -15,6 +15,11 @@ of `kupferdraht-core`). 0.7.2 brings what Steps 176 and 177 need:
 - on-demand loading reads behind the block asked for, and the first request goes right
   behind the login proof (one round trip less per connection);
 - `Algorithm::MlDsa87EcdsaP384`, the composite login algorithm of Step 177.
+
+Since the issue, 0.7.3 to 0.7.5 have shipped: the blocks a local copy lacks are fetched,
+caches sit under the server's cache scope and are checked by the database's `data_id`,
+and the application names the browser cache's namespace and can delete the cache
+without a login. Phase 1 picks the tag.
 
 Since 0.7.0 the VFS and `sqlite-remote-protocol` are **AGPL-3.0-only** (0.6.0 and
 earlier stay Apache-2.0). `deny.toml` and `about.toml` refuse the upgrade as they
@@ -32,13 +37,15 @@ against a 0.7 server is outside that promise and untested.
 2. **The manifest.** sqlite-remote-vfs (and through it sqlite-remote-protocol) on the
    0.7.2 tag; `Cargo.lock`, `THIRD-PARTY-NOTICES`, `docs/THIRD_PARTY_LICENSES.html`
    (the AGPL text joins them).
-3. **The license (D1).** Proposed: allowed by a per-crate exception, not by widening
-   the allow-list, so any other AGPL crate still blocks the build:
+3. **The license (D1, decided by Volker on 2026-12-17: accepted).** Allowed by a
+   per-crate exception, not by widening the allow-list, so any other AGPL crate still
+   blocks the build:
    - `deny.toml`: a `[[licenses.exceptions]]` entry each for `sqlite-remote-vfs` and
      `sqlite-remote-protocol` with `AGPL-3.0-only`; the Apache-2.0 comments corrected;
    - `about.toml`: the same, in step with `deny.toml`;
-   - ADR-0016 revised (+ `rules/0016`): Schwarz Digits owns both, so the combination is
-     its own decision; the exception reaches the browser build only (the VFS is a
+   - ADR-0016 revised (+ `rules/0016`): the rights to both stay within the Schwarz
+     Group — the Siegelkern and the SchwarzDigits organisations belong to it — so the
+     combination is its own decision; the exception reaches the browser build only (the VFS is a
      wasm32 dependency, native builds carry no AGPL code); what it means for an
      embedder outside Schwarz Digits that ships the browser build;
    - `README.md`'s licensing paragraph says the same in one sentence.
