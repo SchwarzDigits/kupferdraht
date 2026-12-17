@@ -1,7 +1,18 @@
 # Step 169 — API v18 beside v14, negotiated
 
-**Status: commissioned 2026-11-25** (Volker). Large; after Step 168 and the Rust
-server's SCIM-groups work. Revises ADR-0008.
+**Status: MERGED 2026-12-17** — commit `14f2814` (PR #135, merge `a9aea0b`; the
+dependency fix PR #139 joined the branch as `3b28328` before the merge); smoke on
+2026-11-27 with the Rust server's stack smoke, 22 checks each, the CLI built from the
+branch: the Rust stack pinned to 14, pinned to 18 and negotiated → 18; server 4 (Wire
+5.38.9) negotiated → 18; the Rust server's `run-all.sh` with the stack CLI rebuilt from
+`14f2814` (2026-12-08) and again from the merged main `a9aea0b` (2026-12-17): v14 28/28,
+v18 28/28, cross-team 15/15 each time. Tests:
+`step_169_api_version_18` (12), `wire::version` (6), the CLI's parse test; the inventory
+is `docs/wire/api-v14-v18-differences.md`, the decision ADR-0008 revision 2.
+Retrospective: LEARNINGS 5.112.
+
+**Commissioned 2026-11-25** (Volker). Large; after Step 168 and the Rust server's
+SCIM-groups work. Revises ADR-0008.
 
 ## Problem
 

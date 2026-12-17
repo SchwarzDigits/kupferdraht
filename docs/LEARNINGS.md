@@ -3592,3 +3592,51 @@ touched it.
   step touched were grepped for pins first (FFI `Client`, `cli.md`, the
   matrix, the tab proxy); thirteen pin suites ran green beside the gate, and
   CI found nothing new.
+
+### 5.112 A version joined without a branch: compare first, widen second, print what a check accepts, and regenerate what a tool renders (Step 169)
+
+- **Three sources, one inventory.** The Swagger diff alone overstated (25 of
+  49 routes with hits, among them a typing body the v18 document types as a
+  string while the code takes the object); wire-server's `Until`/`From`
+  boundaries said which hits are version boundaries in the code, and the
+  Rust server's paired recordings said what the two versions answer live.
+  Only the three together found the one visible difference — meeting
+  conversations, hidden under v14, delivered under v18 — that no test under
+  v14 could have shown. The inventory is a document of its own
+  (`api-v14-v18-differences.md`), the ADR's revision cites it.
+- **Decide the exceptions before the code.** Meetings as no room (NG-34), the
+  builder pin without an FFI mirror (precedent `permit_http`), the flag on
+  `login` alone: three decisions put to Volker with the red tests, each with
+  its alternative, approved in one word. Nothing to re-litigate at the gate.
+- **An eighth parameter is a struct, not an `#[allow]`.** `LoginPipeline::start`
+  took seven arguments; the offer would have been the eighth. The builder's
+  settings became `LoginSettings`, and the three `#[allow(too_many_arguments)]`
+  the repository already carries stay what they are: debt, not a pattern.
+- **A check that accepts two values proves neither.** The smoke's negotiated
+  run passed `api_version: (14|18)` and the log did not say which; the smoke
+  now prints the version it saw, and the first evidence of "negotiated = 18"
+  came from a re-run and a one-login probe. A check names what it expects;
+  the log carries what was observed.
+- **Dead code hides behind a wasm-only caller.** `select_api_version` kept one
+  caller in `remote_resume.rs` (`#[cfg(target_arch = "wasm32")]`); the native
+  build flagged it dead the moment the pipeline stopped using it. One
+  function with the offer as a parameter replaced it on every target.
+- **A cross-repo dependency is part of the hand-over.** The Rust server's
+  `run-all.sh` runs the smoke twice with a pin only a Step-169 CLI knows;
+  wire-dd named it before the merge: the stack's CLI must be rebuilt from a
+  commit that has the flag. The hand-over of the SHA says from which commit.
+- **A generated file is regenerated, never rebuilt from a log.** The step's PR
+  went red on `cargo deny` for advisories published while it waited, none in
+  its code; the fix went on a chore branch, as the `url` update had, and its
+  license report was edited by hand because `cargo-about` was not on the
+  machine. CI's regeneration then differed twice: by one copyright line, and,
+  once that line was taken from the CI log, by the 667 CRLF line endings four
+  crates' license texts carry and a log does not. Two fix-ups for a file one
+  command renders: the tool belongs on every machine a lockfile changes on,
+  and a diff read from a log is text, not bytes.
+- **A local `cargo deny` is as fresh as its registry index.** Before an update
+  refreshed the index, deny passed a lockfile with the yanked `serde` 1.0.229
+  and `ecdsa` 0.17.0 that CI refused; `cargo update --dry-run` first, then
+  trust the verdict. The two `unmaintained` ignores in `deny.toml` had been
+  dead for a while — cargo-deny's default looks at the workspace's direct
+  dependencies alone now — and went with the fix.

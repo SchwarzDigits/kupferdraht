@@ -29,7 +29,8 @@ updates it in the same commit.
 ## 1. What Kupferdraht is, in one picture
 
 Kupferdraht is a Rust library that speaks MLS (RFC 9420) end-to-end
-encryption to the **Wire** backend (HTTP API v14) and exposes a
+encryption to the **Wire** backend (HTTP API v14 or v18, negotiated at
+login — ADR-0008) and exposes a
 **matrix-rust-sdk-shaped** public API — to Kotlin and Swift via UniFFI
 (`ffi/`), and to the browser via a hand-written wasm-bindgen layer
 (`wasm/`, parallel to `ffi/`, not layered on it). All cryptographic and
@@ -54,17 +55,20 @@ boundary that plaintext must cross (ADR-0002, ADR-0006).
                           │
 ┌─────────────────────────▼───────────────────────────────┐
 │  Wire layer  (wire::*)                                   │   ← transport
-│  HTTP v14, verbatim Wire field names, no business logic  │     only
+│  HTTP v14/v18, verbatim Wire names, no business logic    │     only
 └─────────────────────────┬───────────────────────────────┘
                           │  HTTPS
                           ▼
-                   Wire backend (v14)
+                 Wire backend (v14 or v18)
 ```
 
 The facade is matrix-rust-sdk-shaped; the backend is Wire. A developer
 who knows matrix-rust-sdk recognises the top layer; under the hood it
-speaks Wire v14. Only the bottom layer changes if the backend ever does
-(ADR-0009).
+speaks Wire v14 or v18 — the highest version both sides list, negotiated
+at login and carried by every route; the two answer Kupferdraht's routes
+alike, so nothing above `wire/` knows the version (ADR-0008 revision 2,
+`docs/wire/api-v14-v18-differences.md`). Only the bottom layer changes if
+the backend ever does (ADR-0009).
 
 ## 2. The three layers and the hard separation rule
 

@@ -97,7 +97,8 @@ removed before publication because Wire's Terms of Use restrict
 third-party clients there (README "Known limitations").
 
 `--api-url <https://…>` points at a self-hosted deployment of
-wire-server, Wire's open-source backend (API v14), or at another
+wire-server, Wire's open-source backend (API v14 or v18, negotiated at
+login), or at another
 backend that speaks the same API (backend-spec §20: changing the
 base URL is all a client needs). The WebSocket URL is derived by
 Wire's deployment naming convention
@@ -216,6 +217,7 @@ kupferdraht-cli login --api-url https://nginz-https.example.com -e you@example.c
 | `--password-stdin`       | no       | Read the password from stdin (its first line; no TTY prompt). Useful for password-manager pipes and non-interactive runs. |
 | `--delete-device <id>`   | no       | On `too-many-clients`: delete this device id to free a slot, then retry the login (Step 24). |
 | `--ca-file <path>`       | no       | PEM file with the certificate authorities of a self-hosted backend, trusted beside the built-in list (Step 156, ADR-0044). Kept in the CLI's home as `trusted-ca.pem`, so every later command trusts them too. |
+| `--api-version <n>`      | no       | Offer only this Wire API version (14 or 18) instead of both (Step 169, ADR-0008); the Rust server's smoke pins each in turn. Without it the highest version both sides list is taken. The output's `api_version:` line shows the choice; a version Kupferdraht does not speak fails before any request. |
 
 There is **no** `--password` flag by design — secrets in argv leak
 into `ps`, shell history, and process listings. Without
@@ -333,7 +335,8 @@ recoverable with `--delete-device` on the same session (no re-auth).
 ### `status`
 
 Print the most-recently-persisted session: `user_id`, `device_id`,
-`api_version`, `access_token_issued_at_ms`, and key prefixes for
+`api_version` (the version negotiated at that login, 14 or 18 — Step 169),
+`access_token_issued_at_ms`, and key prefixes for
 the access token and the MLS public key, the device's `mls_thumbprint`
 (Step 95d — the MLS thumbprint the official apps show, in 2-character groups); then the home lines (Step 93)
 — `home_id` (the id in `$KUPFERDRAHT_HOME/home.id`), `session_label` (the
