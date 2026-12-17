@@ -34,7 +34,9 @@
 //! confirmed end-to-end interop on a fresh device.
 
 use ed25519_dalek::SigningKey;
+use rand::RngCore as _;
 use rand::rngs::OsRng;
+use zeroize::Zeroizing;
 
 // CBOR (RFC 8949) byte constants for the fixed-schema encoder
 // below. Each is the initial byte of one data item as RFC 8949 §3
@@ -104,12 +106,12 @@ pub struct PrekeyBundle {
 /// writes into an in-memory `Vec<u8>` and cannot fail.
 pub fn build_prekey_bundle() -> PrekeyBundle {
     let mut rng = OsRng;
-    let identity = SigningKey::generate(&mut rng);
+    let identity = fresh_signing_key(&mut rng);
     let identity_public = identity.verifying_key().to_bytes();
 
     let mut prekeys = Vec::with_capacity(usize::from(INITIAL_PREKEY_COUNT));
     for id in 0..INITIAL_PREKEY_COUNT {
-        let prekey_signing = SigningKey::generate(&mut rng);
+        let prekey_signing = fresh_signing_key(&mut rng);
         let prekey_public = prekey_signing.verifying_key().to_bytes();
         prekeys.push(PreKey {
             id,
@@ -117,7 +119,7 @@ pub fn build_prekey_bundle() -> PrekeyBundle {
         });
     }
 
-    let last_signing = SigningKey::generate(&mut rng);
+    let last_signing = fresh_signing_key(&mut rng);
     let last_public = last_signing.verifying_key().to_bytes();
     let lastkey = PreKey {
         id: LAST_RESORT_PREKEY_ID,
@@ -125,6 +127,14 @@ pub fn build_prekey_bundle() -> PrekeyBundle {
     };
 
     PrekeyBundle { prekeys, lastkey }
+}
+
+/// A fresh Ed25519 signing key from the OS CSPRNG: 32 secret bytes, wiped
+/// once the key has taken them (`THREAT_MODEL.md` G4).
+fn fresh_signing_key(rng: &mut OsRng) -> SigningKey {
+    let mut secret = Zeroizing::new([0u8; 32]);
+    rng.fill_bytes(&mut *secret);
+    SigningKey::from_bytes(&secret)
 }
 
 /// Encode one `PreKeyBundle` in the CBOR layout Wire's backend
@@ -243,7 +253,7 @@ mod tests {
     fn signing_key_wipe_is_compiler_enforced() {
         fn requires_zeroize_on_drop<T: zeroize::ZeroizeOnDrop>(_: &T) {}
         let mut rng = OsRng;
-        requires_zeroize_on_drop(&SigningKey::generate(&mut rng));
+        requires_zeroize_on_drop(&fresh_signing_key(&mut rng));
     }
 
     /// Decoded view of a Kupferdraht-emitted `PreKeyBundle` CBOR blob:

@@ -140,12 +140,13 @@ retrospective are Step 129 (`LastRead`, personal task list) since
 ### Dependency lines
 
 - **Kupferdraht's own RustCrypto crates to the 0.11 / 0.13 line** —
-  `aes-gcm` 0.10, `hmac` and `hkdf` 0.12, `sha2` 0.10 and `ed25519-dalek`
-  2 sit beside the 0.11 / 0.13 / 3 line the openmls fork brought with
-  Step 128, so `cargo deny` warns about duplicate families (`aes`,
-  `aes-gcm`, `aead`, `cipher`, `ed25519-dalek`, …). Moving them touches
-  receipt, prekey and PIN code that has known-answer tests, with no
-  advisory behind it; a candidate, not a step (decided 2026-11-02).
+  `aes-gcm` 0.10, `hmac` and `hkdf` 0.12 and `sha2` 0.10 sit beside the
+  0.11 / 0.13 line the openmls fork brought with Step 128, so `cargo deny`
+  warns about duplicate families (`aes`, `aes-gcm`, `aead`, `cipher`, …).
+  Moving them touches receipt and PIN code that has known-answer tests,
+  with no advisory behind it; a candidate, not a step (decided
+  2026-11-02). `ed25519-dalek` went first, 2 → 3 with RUSTSEC-2026-0620
+  (2026-12-08): the prekey module now shares the fork's line.
 
 ### Device trust
 
