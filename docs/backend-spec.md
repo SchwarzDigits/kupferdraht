@@ -138,9 +138,13 @@ out-of-band (admin account management).
 ### 3.1 Versioning
 
 - All endpoints except those listed below are served under the path
-  prefix `/v14`. The backend MUST accept exactly version 14;
-  `CLIENT_SUPPORTED = &[14]` on the Kupferdraht side (v18 joins it with
-  Step 169, §17).
+  prefix `/v{N}`, N the version negotiated at login: Kupferdraht offers
+  `CLIENT_SUPPORTED = &[14, 18]` and takes the highest version the
+  backend's `supported` list holds too (Step 169, ADR-0008 revision 2).
+  The backend MUST serve version 14 or 18 and MAY serve both; the routes
+  of this specification are the same under both — the differences of
+  wire-server 5.38.9 for the routes Kupferdraht uses are listed in
+  `docs/wire/api-v14-v18-differences.md` — and the examples write `/v14`.
 - Unversioned endpoints (matching Kupferdraht's call sites):
   `GET /api-version`, `POST /register`, `POST /activate`,
   `POST /activate/send`.
@@ -148,15 +152,16 @@ out-of-band (admin account management).
 
 ```json
 {
-  "supported": [14],
+  "supported": [14, 18],
   "development": [],
   "federation": false,
   "domain": "<the deployment domain, §4.2>"
 }
 ```
 
-The backend MAY list additional versions in `supported` in the future;
-it MUST always include `14`.
+The backend MAY list other versions in `supported`; Kupferdraht takes the
+highest of 14 and 18 it finds and refuses a list with neither
+(`KupferdrahtError::Environment`, naming both lists).
 
 ### 3.2 Content types
 
@@ -1988,12 +1993,6 @@ built to this specification serves these today without a change unless
 a paragraph says otherwise. Decided with the review of 0.6.0 against the
 Rust server and Wire 5.38.9 (2026-11-25).
 
-- **API v14 and v18 (Step 169).** `CLIENT_SUPPORTED` becomes `[14, 18]`;
-  `GET /api-version` picks the highest version both sides support, v14 is
-  the fallback; every route carries the negotiated version. A backend
-  MUST serve both; the differences of the routes Kupferdraht uses are
-  listed in `docs/wire/api-v14-v18-differences.md` once read. ADR-0008 is
-  revised with it.
 - **The second-factor code (Step 170).** On `403 code-authentication-required`
   from `POST /login` or `POST /clients` the client requests the code
   (`POST /v14/verification-code/send`, `{"action":"login","email":…}`),

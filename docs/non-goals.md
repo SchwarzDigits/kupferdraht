@@ -165,3 +165,9 @@ limitations".
   not capped either. Per-field caps would be a protocol decision every client
   keeps, with an ADR, for little gain (Volker, 2026-11-17, closing Step 136's
   second item).
+- **NG-34** Meeting conversations are no rooms. API v18 delivers a conversation
+  with `group_conv_type: "meeting"` (Wire's meetings; v14 leaves it out of the
+  conversation list and answers `404` for one); Kupferdraht's rooms refresh
+  skips it, so the rooms are the same under v14 and v18. Calling is out of
+  scope (CLAUDE.md "Hard out-of-scope"), and a meeting without its calls would
+  be an empty room (Volker, 2026-11-27, Step 169).

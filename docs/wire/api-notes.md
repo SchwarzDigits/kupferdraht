@@ -147,11 +147,23 @@ Advertise supported API versions.
 }
 ```
 
-**Kupferdraht usage:** `kupferdraht-core/src/wire/http/mod.rs::api_version`.
-Called once at `login` time before any authenticated call.
-Client pins `CLIENT_SUPPORTED = &[14]` per ADR-0008; if the
-server's `supported` list does not include 14, login fails with
-`KupferdrahtError::Generic("server does not support API v14")`.
+**Kupferdraht usage:** `kupferdraht-core/src/wire/http/mod.rs::api_version`,
+called once at `login` before any authenticated call.
+
+**Negotiation (Step 169, ADR-0008 revision 2):** Kupferdraht offers
+`[14, 18]` and takes the highest version the `supported` list holds too —
+18 against wire-server 5.38.9 (which lists 0–18) and the Rust server (14
+and 18), 14 where a server stops there; none in common is
+`KupferdrahtError::Environment` naming both lists. The choice is logged
+(`negotiated the Wire API version`, with the offer and the backend's list),
+persisted with the session, and a resumed session keeps it until its next
+login. Every route below is written `/v14/…`; under v18 the same request
+goes to `/v18/…` — the routes Kupferdraht uses differ in no request and no
+read field ([`api-v14-v18-differences.md`](api-v14-v18-differences.md)).
+`ClientBuilder::api_versions` narrows the offer for a diagnosis; the CLI's
+`login --api-version <n>` pins one. Live-confirmed 2026-11-27 on the Rust stack
+(pinned 14, pinned 18, negotiated 18) and on Wire 5.38.9 (negotiated 18):
+observations §111.
 
 **v5 → v14:** identical shape. `development` may list beta
 versions on a deployment running a pre-release wire-server (e.g. `[15]` while v14 is latest stable).
@@ -1684,6 +1696,15 @@ for the app's origin, and the custom `Asset-Token` header — the Fetch
 standard drops `Authorization` on a cross-origin redirect but keeps
 other request headers, so the token would reach the asset store, whose
 CORS answer must allow it.
+
+## Cheat sheet: what changed between v14 and v18
+
+For the 49 routes Kupferdraht uses: nothing in the requests and nothing in
+the fields read — [`api-v14-v18-differences.md`](api-v14-v18-differences.md)
+(Step 169) lists the additive fields (`type`, `history`, `app`,
+`contact_status`), the four new event types (skipped like every unknown
+type), the adminless `403 {"eligible_members": […]}` on the last admin's
+leave, and the meeting conversations v14 hides (no room, NG-34).
 
 ## Cheat sheet: what changed between v5 and v14
 

@@ -269,8 +269,9 @@ pub struct OwnConversation {
     #[serde(default)]
     pub name: Option<String>,
     /// Wire's `group_conv_type` — `"group_conversation"` or `"channel"`,
-    /// the channel signal (Step 132; `type` 3 is a pending connection).
-    /// Absent on backends without channels.
+    /// the channel signal (Step 132; `type` 3 is a pending connection), or
+    /// `"meeting"` under API v18 (Step 169: no room). Absent on backends
+    /// without channels.
     #[serde(default)]
     pub group_conv_type: Option<String>,
     pub members: OwnConvMembers,

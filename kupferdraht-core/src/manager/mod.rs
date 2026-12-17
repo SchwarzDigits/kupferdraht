@@ -65,6 +65,9 @@ pub struct Kupferdraht {
     /// The app's own certificate authorities, PEM (Step 156), handed to every
     /// client this manager logs in or resumes; checked at `build`.
     root_certificates: Vec<String>,
+    /// The Wire API versions every client of this manager offers (Step 169);
+    /// `None` offers every version Kupferdraht speaks.
+    api_versions: Option<Vec<u32>>,
     /// The single live `Client` per `account_id` (Step 39). The `zuid`
     /// refresh cookie, `mls.db`, and notification cursor are account-level
     /// singletons, but per-`Client` state (tokens, `refresh_lock`, sync loop)
@@ -91,6 +94,7 @@ pub(crate) struct ManagerConfig {
     pub(crate) provider: Arc<dyn StorageProvider>,
     pub(crate) permit_http: bool,
     pub(crate) root_certificates: Vec<String>,
+    pub(crate) api_versions: Option<Vec<u32>>,
     #[cfg(any(target_arch = "wasm32", test))]
     pub(crate) recovery_services: Option<crate::recovery::flow::RecoveryServices>,
 }
@@ -107,6 +111,9 @@ fn build_client_builder(config: &ManagerConfig, server: Option<ServerConfig>) ->
     }
     if config.permit_http {
         builder = builder.permit_http();
+    }
+    if let Some(versions) = &config.api_versions {
+        builder = builder.api_versions(versions.clone());
     }
     config
         .root_certificates
@@ -381,6 +388,7 @@ impl Kupferdraht {
             provider: self.provider.clone(),
             permit_http: self.permit_http,
             root_certificates: self.root_certificates.clone(),
+            api_versions: self.api_versions.clone(),
             #[cfg(any(target_arch = "wasm32", test))]
             recovery_services: self.recovery_services.clone(),
         }
@@ -434,6 +442,8 @@ pub struct KupferdrahtBuilder {
     account_keys: AccountKeySource,
     /// Step 156: the app's own certificate authorities, PEM.
     root_certificates: Vec<String>,
+    /// Step 169: the API versions offered, `None` for every one spoken.
+    api_versions: Option<Vec<u32>>,
     #[cfg(any(target_arch = "wasm32", test))]
     recovery_services: Option<crate::recovery::flow::RecoveryServices>,
 }
@@ -471,6 +481,17 @@ impl KupferdrahtBuilder {
     #[must_use]
     pub fn storage_provider(mut self, provider: Arc<dyn StorageProvider>) -> Self {
         self.storage_provider = Some(provider);
+        self
+    }
+
+    /// The Wire API versions every client of this manager offers in the
+    /// negotiation (Step 169): the manager's twin of
+    /// `ClientBuilder::api_versions`. Default: every version Kupferdraht
+    /// speaks; a version it does not speak fails the login with
+    /// `InvalidInput` before any request.
+    #[must_use]
+    pub fn api_versions(mut self, versions: Vec<u32>) -> Self {
+        self.api_versions = Some(versions);
         self
     }
 
@@ -531,6 +552,7 @@ impl KupferdrahtBuilder {
             global,
             permit_http: self.permit_http,
             root_certificates: self.root_certificates,
+            api_versions: self.api_versions,
             clients: tokio::sync::Mutex::new(HashMap::new()),
             #[cfg(any(target_arch = "wasm32", test))]
             recovery_services: self.recovery_services,

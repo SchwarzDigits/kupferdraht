@@ -25,7 +25,7 @@ use zeroize::Zeroizing;
 
 use crate::client::Client;
 use crate::client::input::require_non_empty;
-use crate::client::login_pipeline::LoginPipeline;
+use crate::client::login_pipeline::{LoginPipeline, LoginSettings};
 use crate::client::pending::{PendingClient, new_pending};
 use crate::client::pending_login::{PendingLogin, new_pending_login};
 use crate::client::resume::{
@@ -106,6 +106,9 @@ pub struct ClientBuilder {
     /// the built-in list once [`ClientBuilder::add_root_certificates`] named
     /// them; parsed when the client is built.
     root_certificates: Vec<String>,
+    /// The Wire API versions offered in the negotiation (Step 169); `None`
+    /// offers every version Kupferdraht speaks.
+    api_versions: Option<Vec<u32>>,
 }
 
 impl ClientBuilder {
@@ -213,6 +216,32 @@ impl ClientBuilder {
         self
     }
 
+    /// The Wire API versions this client offers in the negotiation (Step 169,
+    /// ADR-0008): the highest one the backend lists too is taken. Default:
+    /// every version Kupferdraht speaks (`wire::CLIENT_SUPPORTED`); fewer pin
+    /// one for a diagnosis or the smoke. A version Kupferdraht does not speak
+    /// fails `login` with `InvalidInput` before any request.
+    #[must_use]
+    pub fn api_versions(mut self, versions: Vec<u32>) -> Self {
+        self.api_versions = Some(versions);
+        self
+    }
+
+    /// The settings a login pipeline takes from this builder (Step 169):
+    /// the offer is every version Kupferdraht speaks unless
+    /// [`api_versions`](Self::api_versions) narrowed it.
+    fn login_settings(&self, session_label: String) -> LoginSettings {
+        LoginSettings {
+            permit_http: self.permit_http,
+            session_label,
+            initial_device_display_name: self.initial_device_display_name.clone(),
+            api_versions: self
+                .api_versions
+                .clone()
+                .unwrap_or_else(|| crate::wire::CLIENT_SUPPORTED.to_vec()),
+        }
+    }
+
     /// Phase 1 of login: authenticate with email/password (optional 2FA),
     /// open the per-account store, and return a [`PendingLogin`] that holds
     /// the captured session. Call [`PendingLogin::register_device`] to run
@@ -236,7 +265,7 @@ impl ClientBuilder {
     ) -> Result<Arc<PendingLogin>, KupferdrahtError> {
         require_non_empty("login", &[("email", &email), ("password", &password)])?;
         let trust = self.trust()?;
-        let server = self.server.ok_or_else(|| {
+        let server = self.server.clone().ok_or_else(|| {
             KupferdrahtError::InvalidInput("ClientBuilder::server was not called".into())
         })?;
         // Step 93 (ADR-0025): the home is resolved first — its id (created
@@ -256,22 +285,12 @@ impl ClientBuilder {
         checked_websocket_base(&server.websocket_url, self.permit_http)?;
         let home = open_home(self.base_dir.clone(), self.account_keys)?;
         let keystore = resolve_keystore(self.keystore.clone(), self.permit_http).await?;
-        let session_label = home_session_label(home.as_ref());
-        let initial_device_display_name = self.initial_device_display_name.clone();
+        let settings = self.login_settings(home_session_label(home.as_ref()));
         // The per-account store directory (`base/accounts/<id>/`) is not
         // known until `authenticate` returns the account id, so the
         // pipeline starts storage-less; the provider opens the (ready,
         // self-keyed) per-account store below and it is bound onto it.
-        let pipeline = LoginPipeline::start(
-            server,
-            None,
-            self.permit_http,
-            &trust,
-            None,
-            session_label,
-            initial_device_display_name,
-        )
-        .await?;
+        let pipeline = LoginPipeline::start(server, None, &trust, None, settings).await?;
         let (login_outcome, own_user) = pipeline
             .authenticate(&email, &password, second_factor_code.as_deref())
             .await?;
@@ -324,7 +343,7 @@ impl ClientBuilder {
         session_cookie: &str,
     ) -> Result<Arc<PendingLogin>, KupferdrahtError> {
         let trust = self.trust()?;
-        let server = self.server.ok_or_else(|| {
+        let server = self.server.clone().ok_or_else(|| {
             KupferdrahtError::InvalidInput("ClientBuilder::server was not called".into())
         })?;
         // Scheme checks first (Step 132), as in `login`.
@@ -333,16 +352,8 @@ impl ClientBuilder {
         checked_websocket_base(&server.websocket_url, self.permit_http)?;
         let home = open_home(self.base_dir.clone(), self.account_keys)?;
         let keystore = resolve_keystore(self.keystore.clone(), self.permit_http).await?;
-        let pipeline = LoginPipeline::start(
-            server,
-            None,
-            self.permit_http,
-            &trust,
-            None,
-            home_session_label(home.as_ref()),
-            self.initial_device_display_name.clone(),
-        )
-        .await?;
+        let settings = self.login_settings(home_session_label(home.as_ref()));
+        let pipeline = LoginPipeline::start(server, None, &trust, None, settings).await?;
         let (login_outcome, own_user) = pipeline
             .authenticate_with_session_cookie(session_cookie)
             .await?;
