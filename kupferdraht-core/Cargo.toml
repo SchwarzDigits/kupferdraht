@@ -140,10 +140,12 @@ rand_core_0_10 = { package = "rand_core", version = "0.10" }
 # hand-emits the CBOR prekey bundle Wire's `POST /clients`
 # expects. `zeroize` is a default feature but
 # named explicitly (Step 70 / THREAT_MODEL G4): the SigningKey wipe
-# must survive a future `default-features = false`. `rand_core` is what
-# `SigningKey::generate` needs; `openmls_basic_credential` unified it in
-# until it moved to ed25519-dalek 3 (Step 128).
-ed25519-dalek = { version = "2", features = ["zeroize", "rand_core"] }
+# must survive a future `default-features = false`. Version 3 is the one
+# `openmls_basic_credential` uses (Step 128), so one curve25519-dalek
+# serves the graph; the secret bytes come from `rand` 0.8's `OsRng`
+# through `SigningKey::from_bytes`, which keeps the browser build on
+# the one `getrandom` the tree already carries.
+ed25519-dalek = { version = "3", features = ["zeroize"] }
 # Step 112 (ADR-0035): recovery data — the account's seed sealed with a PIN.
 # The OPRF of RFC 9497 (mode OPRF, P256-SHA256) with the PIN service
 # (`voprf` over the `p256` curve's `oprf` feature), Argon2id of the PIN,

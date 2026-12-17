@@ -88,26 +88,10 @@ version = 2
 # "warn" is not enough — unfixed CVEs in a crypto library are a ship-
 # stopper, not a follow-up.
 yanked = "deny"
-# `unmaintained` defaults to "all" → all unmaintained advisories are
-# blocking. We downgrade to "warn" via the `ignore` list on a
-# case-by-case basis: unmaintained-but-not-vulnerable crates are not
-# a ship-stopper, they are future work.
-ignore = [
-    # `proc-macro-error2` was confirmed unmaintained in 2026 with no safe
-    # upgrade. It reaches us only as a *build-time* proc-macro through
-    # openmls's libcrux/hax formal-verification tooling; the Step-76
-    # openmls 0.9 bump (2026-09-09) did NOT shed it — libcrux-sha3
-    # 0.0.10 still pulls hax-lib-macros. Not a vulnerability and not
-    # in the shipped runtime; revisit when libcrux/hax drops it.
-    { id = "RUSTSEC-2026-0173", reason = "unmaintained build-time proc-macro, transitive via openmls/libcrux; not a vuln, no fix available" },
-    # `basic-toml` was declared unmaintained (RUSTSEC-2026-0374, archived
-    # 2025-03) with no safe upgrade. It reaches us only as a *build-time*
-    # proc-macro dependency: askama_derive 0.13, the template engine of
-    # uniffi_bindgen 0.29, parses its configuration with it. Not a
-    # vulnerability and not in the shipped runtime; revisit with the next
-    # uniffi bump.
-    { id = "RUSTSEC-2026-0374", reason = "unmaintained build-time proc-macro via askama_derive/uniffi_bindgen; not a vuln, no fix available" },
-]
+# `unmaintained` keeps cargo-deny's default (the workspace's own direct
+# dependencies); an unmaintained-but-not-vulnerable crate is future work,
+# not a ship-stopper, and would be downgraded here case by case.
+ignore = []
 
 # ---------------------------------------------------------------------
 # Bans
